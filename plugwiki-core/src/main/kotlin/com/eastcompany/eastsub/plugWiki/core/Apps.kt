@@ -288,10 +288,18 @@ class AppHub(private val log: Logger) {
  * 画面の URL に入れる「見ている人」の印（/app/<名前>/@<印>/...）。
  * 画面は Wiki から切り離すので、画面から来るアクセスには Wiki のログイン（クッキー）が付かない。
  * そこで、最初に開いたときにログインから見ている人を調べて、URL に印を入れる。相対パスの URL なら印が引き継がれる。
- * 印はその画面の中だけで使え、[ttl] で切れる。
+ * 印はその画面の中だけで使え、[ttl] で切れる。元のログインが終わったとき（ログアウト・期限切れ）も使えなくなる。
+ *
+ * @param isLive ログインの値のハッシュから、そのログインがまだ生きているか
  */
-internal class AppGrants(private val ttl: Duration = Duration.ofHours(12), private val max: Int = 20000) {
-    private data class Grant(val app: String, val viewer: Viewer, val key: String, val expiresAt: Instant)
+internal class AppGrants(
+    private val ttl: Duration = Duration.ofHours(12),
+    private val max: Int = 20000,
+    private val isLive: (String) -> Boolean,
+) {
+    private data class Grant(val app: String, val viewer: Viewer, val sessionKey: String, val expiresAt: Instant) {
+        val key get() = "$sessionKey/$app"
+    }
 
     private val random = SecureRandom()
     private val grants = LinkedHashMap<String, Grant>()
@@ -306,15 +314,15 @@ internal class AppGrants(private val ttl: Duration = Duration.ofHours(12), priva
         while (grants.size >= max) grants.keys.first().let { t -> grants.remove(t)?.let { byKey.remove(it.key) } }
         val b = ByteArray(18).also(random::nextBytes)
         val t = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
-        grants[t] = Grant(app, viewer, key, now.plus(ttl))
+        grants[t] = Grant(app, viewer, sessionKey, now.plus(ttl))
         byKey[key] = t
         return t
     }
 
-    /** 印から見ている人（その画面のものでない・切れた・知らない印は null） */
+    /** 印から見ている人（その画面のものでない・切れた・ログアウトした・知らない印は null） */
     @Synchronized
     fun viewer(app: String, token: String, now: Instant = Instant.now()): Viewer? =
-        grants[token]?.takeIf { it.app == app && it.expiresAt > now }?.viewer
+        grants[token]?.takeIf { it.app == app && it.expiresAt > now && isLive(it.sessionKey) }?.viewer
 
     private fun expire(now: Instant) {
         val it = grants.values.iterator()

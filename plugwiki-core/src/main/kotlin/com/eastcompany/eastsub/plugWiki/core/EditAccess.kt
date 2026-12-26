@@ -86,6 +86,10 @@ class EditAccess(
         return sessions[hash(id)]
     }
 
+    /** 許可の値のハッシュ（[hash]）から、その許可がまだ生きているか */
+    @Synchronized
+    fun isLive(sessionHash: String, now: Instant = Instant.now()): Boolean = sessions[sessionHash]?.let { it.expiresAt > now } == true
+
     /** このブラウザーの許可をやめる */
     @Synchronized
     fun revoke(id: String?) {
@@ -128,7 +132,7 @@ class EditAccess(
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     }
 
-    private fun hash(id: String): String =
+    internal fun hash(id: String): String =
         MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun load() {

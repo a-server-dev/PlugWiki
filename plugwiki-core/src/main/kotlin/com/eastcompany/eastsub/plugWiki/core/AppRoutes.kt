@@ -35,11 +35,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import java.security.MessageDigest
 
 /** /app/<名前>/ と、中継のサーバーからの線（/api/apps/connect） */
 internal fun Route.appRoutes(wiki: PlugWikiCore, limiter: RateLimiter) {
-    val grants = AppGrants()
+    val grants = AppGrants(isLive = { wiki.editAccess.isLive(it) })
 
     // 中継のサーバーが、自分の画面へのアクセスを受け取るためにつなぐ線
     webSocket(AppProtocol.CONNECT_PATH) {
@@ -95,8 +94,7 @@ private fun ApplicationCall.appPath(): AppPath? {
 private fun ApplicationCall.cookieViewer(wiki: PlugWikiCore): Pair<Viewer, String>? {
     val cookie = request.cookies[EditAccess.COOKIE] ?: return null
     val s = wiki.editAccess.session(cookie) ?: return null
-    val key = MessageDigest.getInstance("SHA-256").digest(cookie.toByteArray()).joinToString("") { "%02x".format(it) }
-    return wiki.viewer(s) to key
+    return wiki.viewer(s) to wiki.editAccess.hash(cookie)
 }
 
 private fun ApplicationCall.appHeaders() {
@@ -136,7 +134,15 @@ private suspend fun ApplicationCall.respondApp(wiki: PlugWikiCore, grants: AppGr
             }
             cookieViewer(wiki)?.first
         }
-        AppGrants.ANONYMOUS -> null
+        AppGrants.ANONYMOUS -> {
+            // ログインする前に開いた画面を、ログインしてから開き直したとき：印を付け直す。
+            // 画面の中からの fetch などにはログイン（クッキー）が付かないので、ここには来ない
+            if (readOnly && cookieViewer(wiki) != null) {
+                response.headers.append(HttpHeaders.CacheControl, "no-store")
+                return respondRedirect(AppProtocol.PREFIX + p.name + p.rest + q)
+            }
+            null
+        }
         else -> grants.viewer(p.name, p.token) ?: run {
             // 切れた・知らない印：ページを開き直すときは、印を付け直す
             if (readOnly) {

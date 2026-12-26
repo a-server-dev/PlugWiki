@@ -3,6 +3,7 @@ package com.eastcompany.eastsub.plugWiki.core
 import com.eastcompany.eastsub.plugWiki.api.AppRequest
 import com.eastcompany.eastsub.plugWiki.api.AppResponse
 import com.eastcompany.eastsub.plugWiki.api.AppSocket
+import com.eastcompany.eastsub.plugWiki.api.Viewer
 import com.eastcompany.eastsub.plugWiki.api.WikiApp
 import org.slf4j.helpers.NOPLogger
 import java.net.ServerSocket
@@ -102,6 +103,13 @@ class AppTest {
             // 知らない印でページを開くと、印を付け直す
             assertEquals("/app/echo/x", get("$base/app/echo/@nope/x").headers().firstValue("Location").get())
 
+            // ログインする前に開いた URL（印が "-"）も、ログインしてから開き直すと印を付け直す
+            val reopened = get("$base/app/echo/@-/sub?a=1", "${EditAccess.COOKIE}=$sid")
+            assertEquals(302, reopened.statusCode())
+            assertEquals("/app/echo/sub?a=1", reopened.headers().firstValue("Location").get())
+            // 切れたログインでは付け直さない（転送がくり返さない）
+            assertEquals(200, get("$base/app/echo/@-/sub?a=1", "${EditAccess.COOKIE}=old").statusCode())
+
             // POST のフォーム
             val post = http.send(
                 HttpRequest.newBuilder(URI.create(base + loc + "buy")).header("Content-Type", "application/x-www-form-urlencoded")
@@ -123,6 +131,10 @@ class AppTest {
             assertEquals("echo:hi:Alex:/live", got.poll(10, TimeUnit.SECONDS))
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "").get(5, TimeUnit.SECONDS)
 
+            // ログアウトすると、それまでの印の URL では見ている人がわからなくなる
+            main.editAccess.revoke(sid)
+            assertEquals("/app/echo/", get(base + loc).headers().firstValue("Location").get())
+
             // 画面をやめると、使えない画面になる
             node.unregisterApp("echo")
             repeat(100) { if (!main.apps.has("echo")) return@repeat; Thread.sleep(50) }
@@ -130,6 +142,28 @@ class AppTest {
         } finally {
             node.stop(); main.stop()
         }
+    }
+
+    @Test
+    fun grantEndsWithLogin() {
+        val access = EditAccess()
+        val grants = AppGrants(isLive = { access.isLive(it) })
+        fun login(name: String) = access.redeem(access.issue(name))!!.first
+        fun mint(sid: String) = grants.mint("echo", Viewer("x", null, false), access.hash(sid))
+        val (a, b, c) = listOf(login("Alex"), login("Alex"), login("Steve"))
+        val (ta, tb, tc) = listOf(mint(a), mint(b), mint(c))
+        assertNotNull(grants.viewer("echo", ta))
+        assertNull(grants.viewer("other", ta))
+        // ログアウトしたブラウザーの印だけ、すぐ使えなくなる
+        access.revoke(a)
+        assertNull(grants.viewer("echo", ta))
+        assertNotNull(grants.viewer("echo", tb))
+        // 管理者がその人をログアウトさせたときも
+        access.revokePlayer("Alex")
+        assertNull(grants.viewer("echo", tb))
+        assertNotNull(grants.viewer("echo", tc))
+        // ログインの期限が切れたときも
+        assertTrue(!access.isLive(access.hash(c), java.time.Instant.now().plus(java.time.Duration.ofDays(8))))
     }
 
     @Test

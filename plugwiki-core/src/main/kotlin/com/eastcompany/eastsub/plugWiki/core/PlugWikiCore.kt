@@ -744,7 +744,9 @@ class PlugWikiCore(config: WikiConfig, internal val log: Logger) : PlugWikiApi {
 
     // ---- 表示用 ----
 
-    internal data class RenderedPage(val path: String, val title: String, val html: String, val lastModified: Instant)
+    internal data class RenderedPage(
+        val path: String, val title: String, val html: String, val lastModified: Instant, val fullApp: AppBlock? = null,
+    )
 
     internal data class Chrome(
         val siteTitle: String,
@@ -867,6 +869,7 @@ class PlugWikiCore(config: WikiConfig, internal val log: Logger) : PlugWikiApi {
             title = rendered.title ?: defaultTitle(path),
             html = rendered.html,
             lastModified = store.lastModified(path) ?: Instant.now(),
+            fullApp = rendered.fullApp,
         )
     }
 

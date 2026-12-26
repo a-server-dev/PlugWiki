@@ -182,6 +182,21 @@ class AppTest {
             assertContains(html, """<iframe src="/app/shop/%E5%93%81%E7%89%A9"""")
             assertContains(html, """sandbox="${AppProtocol.SANDBOX}"""")
             assertContains(html, "height:300px")
+
+            // full のページは、画面だけを出す（Wiki のヘッダー・メニュー・本文は出さない）
+            main.putPage("全画面", "# 全画面\n\nほかの文章\n\n#app(shop/品物, full)\n")
+            val fullUrl = "http://127.0.0.1:$port/pages/%E5%85%A8%E7%94%BB%E9%9D%A2"
+            val full = get(fullUrl).body()
+            assertContains(full, """src="/app/shop/%E5%93%81%E7%89%A9"""")
+            assertContains(full, """sandbox="${AppProtocol.SANDBOX_FULL}"""")
+            assertContains(full, "<title>全画面 - ")
+            for (s in listOf("headbar", "left-column", "footer", "wiki.css", "ほかの文章")) assertTrue(s !in full, s)
+            // ?wiki を付けると、ふつうのページとして出す（枠の許可は増やさない）
+            val normal = get("$fullUrl?wiki").body()
+            for (s in listOf("headbar", "ほかの文章", "/history/", """sandbox="${AppProtocol.SANDBOX}"""")) assertContains(normal, s)
+            // コードの中に書いただけなら、ふつうのページ
+            main.putPage("書き方", "```\n#app(shop, full)\n```\n")
+            assertContains(get("http://127.0.0.1:$port/pages/%E6%9B%B8%E3%81%8D%E6%96%B9").body(), "headbar")
         } finally {
             main.stop()
         }

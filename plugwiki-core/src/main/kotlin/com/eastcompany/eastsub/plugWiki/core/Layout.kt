@@ -32,12 +32,14 @@ import kotlinx.html.h1
 import kotlinx.html.head
 import kotlinx.html.header
 import kotlinx.html.id
+import kotlinx.html.iframe
 import kotlinx.html.lang
 import kotlinx.html.li
 import kotlinx.html.link
 import kotlinx.html.meta
 import kotlinx.html.nav
 import kotlinx.html.p
+import kotlinx.html.style
 import kotlinx.html.table
 import kotlinx.html.tbody
 import kotlinx.html.td
@@ -275,6 +277,8 @@ private fun crumbsFor(wiki: PlugWikiCore, path: String, title: String): List<Cru
 
 internal suspend fun ApplicationCall.respondPage(wiki: PlugWikiCore, path: String) {
     val page = wiki.rendering { wiki.renderPage(path) } ?: return respondNotFound(wiki, path)
+    // ?wiki を付けて開くと、画面だけのページもふつうの形で出す（編集ボタンなどを使いたいとき）
+    if (page.fullApp != null && "wiki" !in request.queryParameters) return respondFullApp(wiki, page.title, page.fullApp)
     respondWiki(wiki, page.title, crumbsFor(wiki, path, page.title)) {
         pageInfo(wiki.config.title, page.title, page.lastModified)
         div("wiki-body") {
@@ -283,6 +287,26 @@ internal suspend fun ApplicationCall.respondPage(wiki: PlugWikiCore, path: Strin
         }
         // 編集ボタンや「誰が書いているページか」は、本文を読み終えたところ（一番下）に出す
         div("page-tools page-foot") { pageTools(wiki, path) }
+    }
+}
+
+/** 画面だけのページ（`#app(名前, full)`）。Wiki のヘッダー・メニュー・題名・CSS は何も出さない */
+private suspend fun ApplicationCall.respondFullApp(wiki: PlugWikiCore, pageTitle: String, app: AppBlock) {
+    respondHtml {
+        lang = "ja"
+        head {
+            meta(charset = "utf-8")
+            meta(name = "viewport", content = "width=device-width, initial-scale=1")
+            title { +"$pageTitle - ${wiki.config.title}" }
+            style { unsafe { +"html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}" } }
+        }
+        body {
+            iframe {
+                src = app.src
+                attributes["title"] = pageTitle
+                attributes["sandbox"] = AppProtocol.SANDBOX_FULL
+            }
+        }
     }
 }
 

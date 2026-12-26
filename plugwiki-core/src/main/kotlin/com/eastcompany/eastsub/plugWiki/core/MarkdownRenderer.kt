@@ -74,7 +74,8 @@ class MarkdownRenderer(
         .build()
 
     /** @property titleLine タイトルにした `# 見出し` が元の本文の何行目か（行の印を付けたときだけ） */
-    data class Rendered(val title: String?, val html: String, val titleLine: Int? = null)
+    /** @property fullApp `#app(名前, full)` があれば、その画面（ページにはこの画面だけを出す） */
+    data class Rendered(val title: String?, val html: String, val titleLine: Int? = null, val fullApp: AppBlock? = null)
 
     /** 描画中だけ使う情報（見出しの id と目次） */
     private class RenderState {
@@ -185,7 +186,7 @@ class MarkdownRenderer(
 
         state.set(st)
         try {
-            return Rendered(title, html.render(doc), titleLine)
+            return Rendered(title, html.render(doc), titleLine, appMarkers.firstOrNull { it.second.full }?.second)
         } finally {
             state.remove()
         }
@@ -604,21 +605,22 @@ private class PartRenderer(private val context: HtmlNodeRendererContext) : NodeR
 }
 
 /**
- * プラグインの画面（`#app(名前)`、`#app(名前/下のパス)`、`#app(名前, 高さ)`、`#app(名前, 高さ, wide)`）。
+ * プラグインの画面（`#app(名前)`、`#app(名前/下のパス)`、`#app(名前, 高さ)`、`#app(名前, 高さ, wide)`、`#app(名前, full)`）。
  * /app/<名前>/ を、Wiki から切り離した枠（sandbox の iframe）で埋め込む。
- * [wide] なら、そのページでは左の記事メニューなどを出さず、画面を横いっぱいに使う
+ * [wide] なら、そのページでは左の記事メニューなどを出さず、画面を横いっぱいに使う。
+ * [full] なら、そのページには Wiki のものを何も出さず、画面だけをブラウザーいっぱいに出す（[respondPage]）
  */
-class AppBlock(val name: String, val path: String, val height: Int, val wide: Boolean = false) : CustomBlock() {
+class AppBlock(val name: String, val path: String, val height: Int, val wide: Boolean = false, val full: Boolean = false) : CustomBlock() {
     val src: String get() = AppProtocol.PREFIX + name + "/" + path.split('/').filter { it.isNotEmpty() }
         .joinToString("/") { java.net.URLEncoder.encode(it, Charsets.UTF_8).replace("+", "%20") }
 
     companion object {
-        private val MARKER = Regex("""#app\(\s*([A-Za-z0-9_-]{1,32})(/[^,()]*)?\s*(?:,\s*(\d{2,4})\s*)?(?:,\s*(wide)\s*)?\)""")
+        private val MARKER = Regex("""#app\(\s*([A-Za-z0-9_-]{1,32})(/[^,()]*)?\s*(?:,\s*(\d{2,4})\s*)?(?:,\s*(wide|full)\s*)?\)""")
 
         fun parse(text: String): AppBlock? = MARKER.matchEntire(text)?.let { m ->
             AppBlock(
                 m.groupValues[1], m.groupValues[2].trim().trim('/'), (m.groupValues[3].toIntOrNull() ?: 480).coerceIn(60, 3000),
-                wide = m.groupValues[4].isNotEmpty(),
+                wide = m.groupValues[4] == "wide", full = m.groupValues[4] == "full",
             )
         }
     }

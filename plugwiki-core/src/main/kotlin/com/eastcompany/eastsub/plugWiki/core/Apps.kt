@@ -121,6 +121,9 @@ object AppProtocol {
 
     /** 画面を Wiki から切り離す（Wiki と別の場所として扱われ、Wiki のログインを使えない） */
     const val SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+
+    /** 画面だけを出すページ（`#app(名前, full)`）の枠。Wiki へ戻るリンクを画面が自分で置けるよう、押したときだけ、同じタブでほかのページへ移れる */
+    const val SANDBOX_FULL = "$SANDBOX allow-top-navigation-by-user-activation"
 }
 
 /**

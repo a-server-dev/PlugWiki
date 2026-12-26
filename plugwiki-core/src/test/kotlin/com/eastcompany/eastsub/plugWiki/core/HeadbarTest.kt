@@ -83,5 +83,8 @@ class AppWideTest {
         assertEquals(480, b.height)
         assertFalse(AppBlock.parse("#app(minkai/議題, 600)")!!.wide)
         assertNull(AppBlock.parse("#app(minkai, wider)"))
+        val f = AppBlock.parse("#app(minkai/議題, full)")!!
+        kotlin.test.assertTrue(f.full && !f.wide)
+        assertFalse(a.full)
     }
 }

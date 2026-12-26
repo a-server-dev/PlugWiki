@@ -269,7 +269,7 @@ wiki.registerApp("minkai", object : WikiApp {
 // onDisable で wiki.unregisterApp("minkai")
 ```
 
-- **URL**：`<Wiki の URL>/app/minkai/` に出ます。Wiki のページに `#app(minkai)` と書くと、そこに埋め込めます（`#app(minkai/下のパス, 高さ)` も）。最後に `, wide` を付けると（`#app(minkai, 820, wide)`）、そのページでは左の記事メニューなどを出さず、画面を横いっぱいに使います。
+- **URL**：`<Wiki の URL>/app/minkai/` に出ます。Wiki のページに `#app(minkai)` と書くと、そこに埋め込めます（`#app(minkai/下のパス, 高さ)` も）。最後に `, wide` を付けると（`#app(minkai, 820, wide)`）、そのページでは左の記事メニューなどを出さず、画面を横いっぱいに使います。`#app(minkai, full)` なら、ヘッダー・メニュー・題名も含めて Wiki のものを何も出さず、画面だけをブラウザーいっぱいに出します（ふつうのページとして開くときは、URL の最後に `?wiki`）。
 - **ポート**：中継モードの Paper でも、Paper の方からメインの Wiki へ WebSocket でつなぐので、ポートを開ける必要はありません。Wiki は今のポート（8080 など）だけで答えます。Paper が止まっているあいだは「サーバーにつながっていません」と出ます。
 - **見ている人**：`request.viewer` / `socket.viewer` に、名前・UUID・管理者か（`plugwiki.admin`。「Web での管理者」）が入ります。ゲームの `/wiki login` のリンクを開いたブラウザーだけで、それ以外は `null` です。何を見せるか、誰に入力させるかは、プラグインが決めます。
 - **画面の中の URL は相対パスで書く**（`api/save`、`./style.css`、`new WebSocket("live")`）。最初に開いたとき、Wiki が URL を `/app/minkai/@<印>/` に移し、その印で見ている人を見分けます。ログアウトすると印も使えなくなりますが、ログイン中の `@` 付きの URL を人に渡すと、その画面では自分として扱われるので、渡すときは `/app/minkai/` までにしてください。`/app/minkai/...` のように `/` で始めると、印が外れて `viewer` が `null` になります。

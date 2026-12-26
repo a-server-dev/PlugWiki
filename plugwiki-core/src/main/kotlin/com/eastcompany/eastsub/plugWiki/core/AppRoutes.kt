@@ -98,8 +98,9 @@ private fun ApplicationCall.cookieViewer(wiki: PlugWikiCore): Pair<Viewer, Strin
 }
 
 private fun ApplicationCall.appHeaders() {
+    // 移る許可は、埋め込む枠（iframe）のほうにも付いているとき（画面だけを出すページ）だけ効く。
     // 画面を Wiki から切り離す。Wiki のログインを使って Wiki を書き換えられないように
-    response.headers.append("Content-Security-Policy", "sandbox ${AppProtocol.SANDBOX}")
+    response.headers.append("Content-Security-Policy", "sandbox ${AppProtocol.SANDBOX_FULL}")
     // 切り離した画面は「どこでもない場所」から読み込むので、読めるようにする（ログインは付かない）
     response.headers.append(HttpHeaders.AccessControlAllowOrigin, "*")
     // URL の印をほかのサイトに渡さない
